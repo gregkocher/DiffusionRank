@@ -61,8 +61,19 @@ if data_normalization == 'quantile':
     X_test = normalizer.transform(X_test)
 
 # Prepare DMatrix for XGBoost
+def query_group_sizes(qids):
+    """Sizes of the contiguous runs of equal query ids, in file order (each query must be one run)."""
+    starts = np.concatenate([[0], np.flatnonzero(np.diff(qids)) + 1])
+    sizes = np.diff(np.concatenate([starts, [len(qids)]]))
+    assert len(np.unique(qids)) == len(sizes), 'query ids are not contiguous'
+    return sizes
+
 dtrain = xgb.DMatrix(X_train, label=y_train)
 dval = xgb.DMatrix(X_val, label=y_val)
+# Ranking objectives (rank:pairwise, rank:ndcg) and the ndcg@10 eval metric need query groups; without them
+# XGBoost treats the whole training (and validation) set as a single query.
+dtrain.set_group(query_group_sizes(idx_train))
+dval.set_group(query_group_sizes(idx_val))
 
 if args.approach == 'pointwise':
     objective = 'binary:logistic'
