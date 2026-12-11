@@ -49,6 +49,24 @@ Test NDCG@10 at K = 1 (full training data), computed with this repository's own 
 - MSLR-WEB30K is not included because its download link was unavailable when this was run. MQ2007 was not rerun.
 - To run `xgb.py`, `utils.py` also needs `torch` and `tomli` installed.
 
+### Scope, and a note on bolding in Table 2
+
+The paper's main claim is that generative (diffusion) training beats the *same* network trained discriminatively. It
+does not claim state-of-the-art results or superiority over tree models, and it states that XGBoost "is included
+solely for comparison with traditional models and is not part of our core hypothesis". The fix above does not touch
+that comparison. It only corrects the XGBoost rows, which readers may still use as a reference point for trees.
+
+While checking the numbers we noticed that in Table 2 (pointwise; screenshot below, from the paper, CC BY 4.0), the
+NDCG@10 bolding appears to skip XGBoost in a few cells:
+
+- **K = 1, Istella-S:** XGBoost 0.7851 is the highest, but DiffusionRank's 0.7828 is bolded.
+- **K = 2^-8, MQ2007:** XGBoost 0.3751 is the highest, but DiffusionRank's 0.3598 is bolded.
+- **K = 2^-2, Istella-S:** XGBoost and DiffusionRank tie at 0.7697, and neither is bolded.
+
+In the MAP@10 columns XGBoost is bolded when it is best, so this looks like an oversight rather than a convention.
+
+![Table 2 of the paper](fork_notes/paper_table2.png)
+
 Reproduce, from the repository root, after converting a dataset as described below:
 
 ```bash
