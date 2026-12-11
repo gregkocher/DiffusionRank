@@ -126,6 +126,8 @@ avgndcg, avgmap, test_results = evaluate_xgb(model, X_test, y_test, idx_test)
 print(f'Test NDCG: {avgndcg:.6f}, Test MAP: {avgmap:.6f}')
 print(f'{avgndcg:.6f} {avgmap:.6f}')
 
+os.makedirs('checkpoints', exist_ok=True)
+os.makedirs('predictions', exist_ok=True)
 model_save_path = os.path.join('checkpoints', f'ltr.{dataset}.xgboost.{args.approach}.k{k}.quantile.model.json')
 model.save_model(model_save_path)
 print(f'Model saved to {model_save_path}')
