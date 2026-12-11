@@ -1,5 +1,63 @@
 # DiffusionRank: Learning to Rank via Denoising Diffusion
 
+> **About this fork.** This fork fixes one bug in the XGBoost baseline (`discriminative/xgb.py`) and reports what the
+> fixed baseline scores. Apart from that fix, the only code change creates `xgb.py`'s output folders so it runs in a
+> fresh clone. The original README follows below the line.
+
+## XGBoost baseline: missing query groups
+
+`discriminative/xgb.py` loads the query ids (`idx_train`, `idx_val`) but never passes them to XGBoost. Without group
+information, XGBoost treats the whole dataset as **one query**:
+
+- `rank:pairwise` (and `rank:ndcg`) form pairs between documents of *different* queries.
+- The `ndcg@10` used for early stopping is computed over the entire validation set as a single query. With the
+  original code it reads about 0.96 on Istella-S, far above any real per-query NDCG.
+
+`discriminative/check_xgb_groups.py` shows this directly. With XGBoost 3.4.1, training without groups gives predictions
+bit-for-bit identical to declaring one group that spans all rows, and different predictions from real per-query groups.
+The pointwise model (`binary:logistic`) does not use groups and is unaffected.
+
+### Commits in this fork
+
+1. `Fix XGBoost baseline: pass query groups to train and validation DMatrix`: the only change that affects results.
+2. `Add check_xgb_groups.py`: the demonstration above.
+3. `xgb.py: create checkpoints/ and predictions/ before saving`: a fresh clone otherwise fails after training.
+
+### Results
+
+Test NDCG@10 at K = 1 (full training data), computed with this repository's own metric (`utils.calculate_metrics`).
+"Paper" rows are copied from Tables 2 and 3 of the paper. "Rerun" rows run `xgb.py` unchanged, with seed 42, XGBoost
+3.4.1 and the same hyperparameters as the original code; the fixed rows add only the query groups.
+
+| Model | MSLR-WEB10K pointwise | MSLR-WEB10K pairwise | MSLR-WEB10K listwise | Istella-S pointwise | Istella-S pairwise | Istella-S listwise |
+|---|---|---|---|---|---|---|
+| XGBoost (paper) | 0.4866 | 0.4143 | - | 0.7851 | 0.5288 | - |
+| XGBoost, original code (rerun) | 0.4847 | 0.4132 | - | 0.7852 | 0.5477 | - |
+| **XGBoost, query groups fixed (rerun)** | - | **0.5188** | **0.5230** | - | **0.8218** | **0.8204** |
+| Discriminative (paper) | 0.5123 | 0.5227 | - | 0.7742 | 0.7890 | - |
+| DiffusionRank (paper) | 0.5202 | 0.5288 | - | 0.7828 | 0.7879 | - |
+
+- The original code reproduces the paper's XGBoost numbers closely. The pairwise Istella-S number differs a little
+  (0.548 vs 0.529), most likely because of the XGBoost version.
+- With query groups, pairwise XGBoost rises by 0.106 on MSLR-WEB10K and by 0.27 on Istella-S. On Istella-S it scores
+  0.034 above DiffusionRank. On MSLR-WEB10K it is 0.010 below DiffusionRank's pairwise model; the listwise objective
+  (`--approach listwise`, supported by `xgb.py` but not reported in the paper) is 0.006 below it.
+- The fixed XGBoost is still untuned (default learning rate 0.3; `max_depth` 32 on MSLR and 16 on Istella-S, as in the
+  code; the paper states 32 for all datasets except MQ2007).
+- The same predictions scored with standard NDCG@10 (gain 2^rel - 1) move in the same direction. On Istella-S, fixed
+  pairwise scores 0.777 and listwise 0.778, vs 0.723 for pointwise. On MSLR-WEB10K they score 0.483 and 0.487, vs 0.439.
+- MSLR-WEB30K is not included because its download link was unavailable when this was run. MQ2007 was not rerun.
+- To run `xgb.py`, `utils.py` also needs `torch` and `tomli` installed.
+
+Reproduce, from the repository root, after converting a dataset as described below:
+
+```bash
+mkdir -p run && cd run
+PYTHONPATH=.. python ../discriminative/xgb.py --dataset Istella-S --k 1.0 --approach pairwise
+```
+
+---
+
 Quick links: 📃 [Paper](https://dl.acm.org/doi/10.1145/3805713.3820437)
 
 Official implementation of **DiffusionRank**, accepted at **ICTIR 2026** (*From Noise to Order: Learning to Rank via Denoising Diffusion*).
