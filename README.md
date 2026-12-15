@@ -49,6 +49,33 @@ Test NDCG@10 at K = 1 (full training data), computed with this repository's own 
 - MSLR-WEB30K is not included because its download link was unavailable when this was run. MQ2007 was not rerun.
 - To run `xgb.py`, `utils.py` also needs `torch` and `tomli` installed.
 
+### Stronger tree baselines
+
+The fixed XGBoost above is untuned, so we also trained LightGBM `lambdarank` with published settings, on the same
+splits. Test NDCG@10 at K = 1 with this repository's metric; standard NDCG@10 (gain 2^rel - 1, queries without relevant
+documents scored 1) in parentheses where computed.
+
+| Model | MSLR-WEB10K | Istella-S |
+|---|---|---|
+| Discriminative (paper, best of pointwise and pairwise) | 0.5227 | 0.7890 |
+| DiffusionRank (paper, best of pointwise and pairwise) | 0.5288 | 0.7879 |
+| XGBoost, query groups fixed (best of pairwise and listwise) | 0.5230 | 0.8218 |
+| LightGBM, published settings, mean of 3 single models | 0.5412 (0.5054) | 0.8153 (0.7716) |
+| LightGBM, published settings, 3-seed ensemble | 0.5447 (0.5092) | 0.8259 (0.7834) |
+| Ensemble built by an LLM coding agent | 0.5675 (0.5348) | - |
+| Same ensemble, trees only | 0.5655 (0.5310) | - |
+
+- **LightGBM settings** follow Lyzhin et al., [Which Tricks are Important for Learning to
+  Rank?](https://proceedings.mlr.press/v202/lyzhin23a.html) (ICML 2023), with up to 1,000 trees and the number of trees
+  chosen on validation NDCG@10. MSLR-WEB10K: `learning_rate` 0.16656, `num_leaves` 97, `max_depth` 14,
+  `min_data_in_leaf` 1, `lambda_l2` 73.06401. Istella-S: 0.22409, 256, 14, 9 and 0.74747. Seeds 0, 1 and 2; the
+  ensemble averages within-query z-scores.
+- **What this shows:** on Istella-S, fixing the query groups is enough for XGBoost to score above both neural models. On
+  MSLR-WEB10K it is not (0.006 below DiffusionRank), but a single LightGBM model with published settings is 0.012 above it.
+- **The coding-agent ensemble** is a large blend with engineered features, written over a 12-hour automated session
+  and retrained from its final code. It is an indication of how much headroom the dataset has, not a like-for-like
+  baseline, and its code is not in this repository.
+
 ### Scope, and a note on bolding in Table 2
 
 The paper's main claim is that generative (diffusion) training beats the *same* network trained discriminatively. It
